@@ -76,3 +76,24 @@ def crawl_url(request: CrawlRequest, background_tasks: BackgroundTasks, db: Sess
 def get_sites(db: Session = Depends(get_db)):
     sites = db.query(models.CachedSite).order_by(models.CachedSite.crawled_at.desc()).all()
     return sites
+
+# Proxy Offline Toggle Management
+PROXY_FLAG_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "proxy", ".offline")
+
+@app.get("/api/proxy/status")
+def get_proxy_status():
+    is_offline = os.path.exists(PROXY_FLAG_FILE)
+    return {"offline_mode": is_offline}
+
+@app.post("/api/proxy/toggle")
+def toggle_proxy_status():
+    is_offline = os.path.exists(PROXY_FLAG_FILE)
+    if is_offline:
+        os.remove(PROXY_FLAG_FILE)
+    else:
+        # Create flag file
+        os.makedirs(os.path.dirname(PROXY_FLAG_FILE), exist_ok=True)
+        with open(PROXY_FLAG_FILE, 'w') as f:
+            f.write("offline")
+    return {"offline_mode": not is_offline}
+

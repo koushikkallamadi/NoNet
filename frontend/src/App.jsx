@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Globe, Clock, DownloadCloud } from 'lucide-react';
+import { Search, Globe, Clock, DownloadCloud, Wifi, WifiOff } from 'lucide-react';
 import './index.css';
 
 const API_BASE = 'http://localhost:8000';
@@ -8,6 +8,7 @@ function App() {
   const [sites, setSites] = useState([]);
   const [url, setUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   const fetchSites = async () => {
     try {
@@ -21,10 +22,26 @@ function App() {
     }
   };
 
+  const fetchProxyStatus = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/proxy/status`);
+      if (res.ok) {
+        const data = await res.json();
+        setIsOfflineMode(data.offline_mode);
+      }
+    } catch (err) {
+      console.error("Failed to fetch proxy status:", err);
+    }
+  };
+
   useEffect(() => {
     fetchSites();
-    // Poll every 5 seconds to get updates if a crawl finished
-    const interval = setInterval(fetchSites, 5000);
+    fetchProxyStatus();
+    // Poll every 5 seconds
+    const interval = setInterval(() => {
+      fetchSites();
+      fetchProxyStatus();
+    }, 5000);
     return () => clearInterval(interval);
   }, []);
 
@@ -40,12 +57,23 @@ function App() {
         body: JSON.stringify({ url })
       });
       setUrl('');
-      // Optimistic fetch
       setTimeout(fetchSites, 1000);
     } catch (err) {
       console.error("Failed to submit crawl:", err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const toggleOfflineMode = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/proxy/toggle`, { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        setIsOfflineMode(data.offline_mode);
+      }
+    } catch (err) {
+      console.error("Failed to toggle proxy:", err);
     }
   };
 
@@ -56,7 +84,22 @@ function App() {
 
   return (
     <div className="app-container">
-      <header className="app-header">
+      <header className="app-header" style={{ position: 'relative' }}>
+        <div style={{ position: 'absolute', right: 0, top: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ fontSize: '0.875rem', color: isOfflineMode ? '#ef4444' : '#10b981' }}>
+            {isOfflineMode ? 'Offline (Replay)' : 'Online (Record)'}
+          </span>
+          <button 
+            onClick={toggleOfflineMode}
+            style={{ 
+              background: 'transparent', border: 'none', cursor: 'pointer', 
+              color: isOfflineMode ? '#ef4444' : '#10b981'
+            }}
+          >
+            {isOfflineMode ? <WifiOff size={24} /> : <Wifi size={24} />}
+          </button>
+        </div>
+
         <h1 className="app-title">NoNet</h1>
         <p className="app-subtitle">Your personal offline web cache</p>
       </header>

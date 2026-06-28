@@ -3,3 +3,4 @@ uvicorn
 scrapy
 sqlalchemy
 beautifulsoup4
+mitmproxy
