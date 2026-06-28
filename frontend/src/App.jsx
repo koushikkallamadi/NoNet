@@ -1,122 +1,115 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import React, { useState, useEffect } from 'react';
+import { Search, Globe, Clock, DownloadCloud } from 'lucide-react';
+import './index.css';
+
+const API_BASE = 'http://localhost:8000';
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [sites, setSites] = useState([]);
+  const [url, setUrl] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fetchSites = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/sites`);
+      if (res.ok) {
+        const data = await res.json();
+        setSites(data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch sites:", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchSites();
+    // Poll every 5 seconds to get updates if a crawl finished
+    const interval = setInterval(fetchSites, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!url) return;
+    
+    setIsSubmitting(true);
+    try {
+      await fetch(`${API_BASE}/api/crawl`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      setUrl('');
+      // Optimistic fetch
+      setTimeout(fetchSites, 1000);
+    } catch (err) {
+      console.error("Failed to submit crawl:", err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    const d = new Date(dateString);
+    return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <div className="app-container">
+      <header className="app-header">
+        <h1 className="app-title">NoNet</h1>
+        <p className="app-subtitle">Your personal offline web cache</p>
+      </header>
+
+      <form className="input-section" onSubmit={handleSubmit}>
+        <input 
+          type="url" 
+          className="url-input glass-panel" 
+          placeholder="Paste URL to cache (e.g. https://wikipedia.org)"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          required
+        />
+        <button type="submit" className="submit-btn" disabled={isSubmitting}>
+          {isSubmitting ? <div className="spinner"></div> : <DownloadCloud size={20} />}
+          <span>Cache Now</span>
         </button>
-      </section>
+      </form>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <main className="sites-grid">
+        {sites.map((site) => (
+          <a 
+            key={site.id} 
+            href={`${API_BASE}${site.local_path}`} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="site-card glass-panel"
+          >
+            <div className="site-title">{site.title}</div>
+            <div className="site-url">
+              <Globe size={14} style={{display: 'inline', marginRight: '4px', verticalAlign: 'middle'}}/>
+              {site.url}
+            </div>
+            
+            <div className="site-meta">
+              <span>
+                <Clock size={12} style={{display: 'inline', marginRight: '4px', verticalAlign: 'middle'}}/>
+                {formatDate(site.crawled_at)}
+              </span>
+              <span>Offline Ready</span>
+            </div>
+          </a>
+        ))}
+        
+        {sites.length === 0 && (
+          <div style={{gridColumn: '1 / -1', textAlign: 'center', color: 'var(--text-secondary)', padding: '3rem'}}>
+            <Globe size={48} style={{opacity: 0.2, margin: '0 auto 1rem auto', display: 'block'}} />
+            <p>No sites cached yet. Paste a URL above to get started!</p>
+          </div>
+        )}
+      </main>
+    </div>
+  );
 }
 
-export default App
+export default App;
